@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: ums_postgres
+    environment:
+      POSTGRES_USER: ums_user
+      POSTGRES_PASSWORD: ums_password
+      POSTGRES_DB: ums_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ums_backend
+    environment:
+      PORT: 5000
+      DATABASE_URL: "postgresql://ums_user:ums_password@postgres:5432/ums_db?schema=public"
+      JWT_SECRET: "ums_super_secret_jwt_key_2026_production_ready"
+      CORS_ORIGIN: "http://localhost:3000"
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ums_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: "http://localhost:5000/api"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

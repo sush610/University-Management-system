@@ -1,0 +1,308 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id            String      @id @default(uuid())
+  email         String      @unique
+  password      String
+  role          String      @default("STUDENT") // STUDENT, TEACHER, ADMIN
+  isVerified    Boolean     @default(true)
+  avatar        String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  studentProfile Student?
+  teacherProfile Teacher?
+  auditLogs     AuditLog[]
+  discussions   Discussion[]
+}
+
+model Student {
+  id               String       @id @default(uuid())
+  userId           String       @unique
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rollNo           String       @unique
+  symbolNumber     String       @unique
+  firstName        String
+  lastName         String
+  batch            String
+  cgpa             Float        @default(0.0)
+  phone            String?
+  address          String?
+  emergencyContact String?
+  qrCodeUrl        String?
+  departmentId     String
+  department       Department   @relation(fields: [departmentId], references: [id])
+  semesterId       String
+  semester         Semester     @relation(fields: [semesterId], references: [id])
+  enrollments      Enrollment[]
+  attendances      Attendance[]
+  results          Result[]
+  fees             Fee[]
+  libraryBooks     Library[]
+}
+
+model Teacher {
+  id           String      @id @default(uuid())
+  userId       String      @unique
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeId   String      @unique
+  firstName    String
+  lastName     String
+  designation  String
+  qualification String
+  phone        String?
+  departmentId String
+  department   Department  @relation(fields: [departmentId], references: [id])
+  courses      Course[]
+}
+
+model Department {
+  id          String        @id @default(uuid())
+  code        String        @unique
+  name        String
+  description String
+  building    String
+  teachers    Teacher[]
+  students    Student[]
+  courses     Course[]
+  laboratories Laboratory[]
+}
+
+model Laboratory {
+  id           String     @id @default(uuid())
+  name         String
+  code         String     @unique
+  capacity     Int
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+}
+
+model Course {
+  id           String          @id @default(uuid())
+  code         String          @unique
+  title        String
+  description  String
+  credits      Int
+  duration     String
+  level        String          // Undergraduate / Graduate
+  fee          Float
+  departmentId String
+  department   Department      @relation(fields: [departmentId], references: [id])
+  teacherId    String?
+  teacher      Teacher?        @relation(fields: [teacherId], references: [id])
+  subjects     Subject[]
+  assignments  Assignment[]
+  studyMaterials StudyMaterial[]
+}
+
+model Semester {
+  id           String     @id @default(uuid())
+  number       Int
+  name         String
+  academicYear String
+  isCurrent    Boolean    @default(false)
+  students     Student[]
+  subjects     Subject[]
+  results      Result[]
+}
+
+model Subject {
+  id           String          @id @default(uuid())
+  code         String          @unique
+  title        String
+  credits      Int
+  courseId     String
+  course       Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  semesterId   String
+  semester     Semester        @relation(fields: [semesterId], references: [id])
+  enrollments  Enrollment[]
+  attendances  Attendance[]
+  results      Result[]
+  assignments  Assignment[]
+  studyMaterials StudyMaterial[]
+  pastQuestions PastQuestion[]
+}
+
+model Enrollment {
+  id        String   @id @default(uuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Attendance {
+  id        String   @id @default(uuid())
+  date      DateTime
+  status    String   @default("PRESENT") // PRESENT, ABSENT, LATE
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+}
+
+model Result {
+  id           String   @id @default(uuid())
+  symbolNumber String
+  studentId    String
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  semesterId   String
+  semester     Semester @relation(fields: [semesterId], references: [id])
+  subjectId    String
+  subject      Subject  @relation(fields: [subjectId], references: [id])
+  marksObtained Float
+  totalMarks   Float    @default(100.0)
+  grade        String
+  gpa          Float
+  publishedAt  DateTime @default(now())
+}
+
+model Assignment {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  dueDate     DateTime
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  fileUrl     String?
+  createdAt   DateTime @default(now())
+}
+
+model StudyMaterial {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  type        String   // Notes, Book, PDF, Slide, LabManual, Video
+  fileUrl     String
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model PastQuestion {
+  id         String   @id @default(uuid())
+  title      String
+  year       Int
+  semesterNo Int
+  fileUrl    String
+  subjectId  String
+  subject    Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+}
+
+model Notice {
+  id          String   @id @default(uuid())
+  title       String
+  content     String
+  category    String   // Academic, Exam, Admission, Event, General
+  targetRole  String   @default("ALL") // ALL, STUDENT, TEACHER
+  fileUrl     String?
+  isPinned    Boolean  @default(false)
+  publishedAt DateTime @default(now())
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  location    String
+  date        DateTime
+  image       String?
+  createdAt   DateTime @default(now())
+}
+
+model Gallery {
+  id        String   @id @default(uuid())
+  title     String
+  category  String   // Campus, Sports, Convocation, Lab
+  type      String   // PHOTO, VIDEO
+  url       String
+  createdAt DateTime @default(now())
+}
+
+model Admission {
+  id            String   @id @default(uuid())
+  applicantName String
+  email         String
+  phone         String
+  program       String
+  previousSchool String
+  percentage    Float
+  status        String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  documentUrl   String?
+  appliedAt     DateTime @default(now())
+}
+
+model Fee {
+  id          String    @id @default(uuid())
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title       String
+  amount      Float
+  dueDate     DateTime
+  status      String    @default("PENDING") // PAID, PENDING, OVERDUE
+  paymentDate DateTime?
+}
+
+model Library {
+  id         String    @id @default(uuid())
+  studentId  String
+  student    Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  bookTitle  String
+  author     String
+  isbn       String
+  issuedDate DateTime  @default(now())
+  dueDate    DateTime
+  isReturned Boolean   @default(false)
+}
+
+model Enquiry {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  phone     String?
+  subject   String
+  message   String
+  type      String   @default("GENERAL") // GENERAL, ADMISSION, COMPLAINT, FEEDBACK
+  createdAt DateTime @default(now())
+}
+
+model Download {
+  id        String   @id @default(uuid())
+  title     String
+  category  String   // Syllabus, Calendar, Form, Notice, Prospectus
+  fileUrl   String
+  createdAt DateTime @default(now())
+}
+
+model Discussion {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  category  String   // General, Homework, Project, Exam
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repliesCount Int   @default(0)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  details   String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
